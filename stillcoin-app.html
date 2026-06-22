@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>StillApp</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Raleway:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --red: #c0000a;
+    --deep-red: #7a0005;
+    --black: #050505;
+    --coin-gold: #f5c518;
+    --coin-gold2: #e8a900;
+    --glass: rgba(255,255,255,0.07);
+    --glass-border: rgba(255,255,255,0.13);
+    --error: #ff3b3b;
+    --success: #2ddf82;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    font-family: 'Raleway', sans-serif;
+    background: #050505;
+    color: #fff;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ── BACKGROUND ── */
+  #bg {
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse 80% 80% at 0% 100%, #c0000a 0%, #7a0005 30%, #1a0002 60%, #050505 100%);
+    z-index: 0;
+  }
+
+  /* Grain overlay */
+  #bg::after {
+    content: '';
+    position: absolute; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  /* ── EMOJI PARTICLES ── */
+  #particles {
+    position: fixed; inset: 0; z-index: 1;
+    pointer-events: none; overflow: hidden;
+  }
+
+  .particle {
+    position: absolute;
+    font-size: 1.6rem;
+    opacity: 0;
+    animation: drift linear infinite;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 0 6px rgba(192,0,10,0.6));
+  }
+
+  @keyframes drift {
+    0%   { opacity: 0;   transform: translate(0, 0) scale(0.7) rotate(-10deg); }
+    8%   { opacity: 0.75; }
+    85%  { opacity: 0.6; }
+    100% { opacity: 0;   transform: translate(var(--tx), var(--ty)) scale(1.1) rotate(15deg); }
+  }
+
+  /* ── APP SHELL ── */
+  #app {
+    position: relative; z-index: 10;
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 20px 16px 30px;
+  }
+
+  /* ── COIN BADGE ── */
+  #coin-badge {
+    position: fixed; top: 16px; right: 16px; z-index: 100;
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(10,0,0,0.65);
+    border: 1px solid var(--coin-gold2);
+    border-radius: 20px;
+    padding: 7px 14px 7px 10px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 0 18px rgba(245,197,24,0.2), inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: transform 0.15s;
+    cursor: pointer;
+  }
+  #coin-badge:active { transform: scale(0.95); }
+
+  .topup-plus {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: rgba(245,197,24,0.2);
+    border: 1px solid rgba(245,197,24,0.5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; color: var(--coin-gold);
+    font-weight: 900; line-height: 1;
+    margin-left: 2px;
+    flex-shrink: 0;
+  }
+  #coin-badge.bump { animation: bump 0.35s ease; }
+  @keyframes bump {
+    0%,100% { transform: scale(1); }
+    40% { transform: scale(1.2); }
+  }
+  .coin-icon {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffe066, var(--coin-gold), var(--coin-gold2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 900; color: #7a5000;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5), inset 0 -2px 3px rgba(0,0,0,0.3);
+    flex-shrink: 0;
+  }
+  #balance-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px; letter-spacing: 1px;
+    color: var(--coin-gold);
+    text-shadow: 0 0 10px rgba(245,197,24,0.5);
+    min-width: 32px; text-align: right;
+    transition: color 0.2s;
+  }
+  .coin-label {
+    font-size: 10px; font-weight: 700;
+    letter-spacing: 0.5px; color: rgba(245,197,24,0.6);
+    margin-left: 1px;
+  }
+
+  /* ── LOGO ── */
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(38px, 11vw, 58px);
+    letter-spacing: 4px;
+    text-align: center;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #fff 0%, #ffaaaa 50%, var(--red) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+    filter: drop-shadow(0 0 20px rgba(192,0,10,0.7));
+  }
+  .tagline {
+    font-size: 11px; font-weight: 600; letter-spacing: 3px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.35);
+    margin-bottom: 44px;
+    text-align: center;
+  }
+
+  /* ── MAIN BUTTONS ── */
+  .btn-group {
+    display: flex; flex-direction: column; gap: 14px;
+    width: 100%; max-width: 320px;
+  }
+
+  .main-btn {
+    position: relative; overflow: hidden;
+    width: 100%; padding: 18px 24px;
+    border: none; border-radius: 14px;
+    cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px; letter-spacing: 3px;
+    display: flex; align-items: center; justify-content: space-between;
+    transition: transform 0.15s, box-shadow 0.15s;
+    -webkit-user-select: none; user-select: none;
+  }
+  .main-btn:active { transform: scale(0.96); }
+
+  .main-btn .btn-icon { font-size: 24px; }
+  .main-btn .btn-price {
+    font-size: 13px; letter-spacing: 1px;
+    color: rgba(255,255,255,0.55);
+    font-family: 'Raleway', sans-serif;
+    font-weight: 700;
+  }
+  .btn-price span { color: var(--coin-gold); }
+
+  .btn-video {
+    background: linear-gradient(135deg, rgba(192,0,10,0.85) 0%, rgba(90,0,5,0.9) 100%);
+    border: 1px solid rgba(255,80,80,0.3);
+    box-shadow: 0 4px 24px rgba(192,0,10,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+    color: #fff;
+  }
+  .btn-video:hover { box-shadow: 0 4px 32px rgba(192,0,10,0.65), inset 0 1px 0 rgba(255,255,255,0.15); }
+
+  .btn-photo {
+    background: linear-gradient(135deg, rgba(30,0,0,0.9) 0%, rgba(10,0,0,0.95) 100%);
+    border: 1px solid rgba(192,0,10,0.4);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.07);
+    color: #fff;
+  }
+  .btn-photo:hover { box-shadow: 0 4px 28px rgba(192,0,10,0.3), inset 0 1px 0 rgba(255,255,255,0.1); }
+
+  .btn-models {
+    background: linear-gradient(135deg, rgba(192,0,10,0.4) 0%, rgba(5,5,5,0.95) 100%);
+    border: 1px solid rgba(192,0,10,0.5);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+    color: #fff;
+  }
+  .btn-models:hover { box-shadow: 0 4px 28px rgba(192,0,10,0.35), inset 0 1px 0 rgba(255,255,255,0.12); }
+
+  .btn-ripple {
+    position: absolute; border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    transform: scale(0); pointer-events: none;
+    animation: ripple 0.5s ease-out forwards;
+  }
+  @keyframes ripple { to { transform: scale(4); opacity: 0; } }
+
+  /* ── MODALS ── */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,0.82);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: flex-end; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal-sheet {
+    width: 100%; max-width: 420px;
+    background: linear-gradient(170deg, #1a0002 0%, #0a0000 60%, #050505 100%);
+    border-top: 1px solid rgba(192,0,10,0.4);
+    border-radius: 24px 24px 0 0;
+    padding: 28px 20px 40px;
+    transform: translateY(100%);
+    transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+    box-shadow: 0 -8px 40px rgba(192,0,10,0.2);
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-overlay.open .modal-sheet { transform: translateY(0); }
+
+  .modal-handle {
+    width: 36px; height: 4px; border-radius: 2px;
+    background: rgba(255,255,255,0.2);
+    margin: 0 auto 20px;
+  }
+
+  .modal-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px; letter-spacing: 2px;
+    margin-bottom: 20px;
+    color: #fff;
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  /* ── CONTENT DISPLAY ── */
+  .content-frame {
+    width: 100%; border-radius: 14px; overflow: hidden;
+    background: #0a0000; margin-bottom: 16px;
+    border: 1px solid rgba(192,0,10,0.2);
+    min-height: 180px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .content-frame img {
+    width: 100%; max-height: 300px; object-fit: cover; display: block;
+  }
+  .content-frame .loading {
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    color: rgba(255,255,255,0.4); font-size: 13px;
+  }
+  .spinner {
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 3px solid rgba(192,0,10,0.2);
+    border-top-color: var(--red);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .modal-cost-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;
+    font-size: 14px; color: rgba(255,255,255,0.6);
+  }
+  .modal-cost-row strong { color: var(--coin-gold); font-size: 16px; }
+
+  .confirm-btn {
+    width: 100%; padding: 17px;
+    border: none; border-radius: 12px; cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px; letter-spacing: 2px;
+    background: linear-gradient(135deg, var(--red), var(--deep-red));
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(192,0,10,0.5);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .confirm-btn:active { transform: scale(0.97); box-shadow: 0 2px 12px rgba(192,0,10,0.4); }
+
+  /* ── MODELS MODAL ── */
+  .models-grid {
+    display: grid; grid-template-columns: repeat(3,1fr); gap: 10px;
+    margin-bottom: 20px;
+  }
+  .model-card {
+    background: rgba(255,255,255,0.04);
+    border: 1.5px solid rgba(192,0,10,0.2);
+    border-radius: 12px; padding: 14px 8px;
+    text-align: center; cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  }
+  .model-card:active { transform: scale(0.95); }
+  .model-card.selected {
+    border-color: var(--red);
+    background: rgba(192,0,10,0.15);
+    box-shadow: 0 0 14px rgba(192,0,10,0.3);
+  }
+  .model-avatar {
+    width: 52px; height: 52px; border-radius: 50%;
+    margin: 0 auto 8px;
+    font-size: 26px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(192,0,10,0.15);
+    border: 2px solid rgba(192,0,10,0.3);
+  }
+  .model-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px; letter-spacing: 0.5px; color: #fff;
+  }
+  .model-stats {
+    font-size: 10px; color: rgba(255,255,255,0.35);
+    margin-top: 3px; font-weight: 600; letter-spacing: 0.3px;
+  }
+
+  .packs-section { display: none; }
+  .packs-section.visible { display: block; }
+  .packs-label {
+    font-size: 12px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; color: rgba(255,255,255,0.35);
+    margin-bottom: 10px;
+  }
+  .pack-row {
+    display: flex; align-items: center;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 11px; padding: 12px 14px; margin-bottom: 8px;
+    cursor: pointer; transition: border-color 0.12s, background 0.12s;
+    gap: 12px;
+  }
+  .pack-row:active { transform: scale(0.98); }
+  .pack-row.selected {
+    border-color: var(--red);
+    background: rgba(192,0,10,0.12);
+  }
+  .pack-gb {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px; color: #fff; min-width: 40px;
+  }
+  .pack-gb span { font-size: 12px; color: rgba(255,255,255,0.4); }
+  .pack-desc { flex: 1; font-size: 12px; color: rgba(255,255,255,0.4); }
+  .pack-price {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 17px; color: var(--coin-gold);
+    display: flex; align-items: center; gap: 4px;
+  }
+
+  .models-confirm-btn {
+    display: none; width: 100%; padding: 17px;
+    border: none; border-radius: 12px; cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px; letter-spacing: 2px;
+    background: linear-gradient(135deg, var(--red), var(--deep-red));
+    color: #fff; margin-top: 16px;
+    box-shadow: 0 4px 20px rgba(192,0,10,0.5);
+    transition: transform 0.12s;
+  }
+  .models-confirm-btn.visible { display: block; }
+  .models-confirm-btn:active { transform: scale(0.97); }
+
+  /* ── TOAST / NOTIFICATION ── */
+  #toast {
+    position: fixed; top: 70px; left: 50%; transform: translateX(-50%) translateY(-10px);
+    z-index: 500;
+    padding: 12px 22px; border-radius: 30px;
+    font-size: 14px; font-weight: 700; letter-spacing: 0.5px;
+    white-space: nowrap; pointer-events: none;
+    opacity: 0; transition: opacity 0.2s, transform 0.2s;
+    backdrop-filter: blur(12px);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.error {
+    background: rgba(255,40,40,0.2);
+    border: 1px solid rgba(255,60,60,0.5);
+    color: #ff6666;
+    box-shadow: 0 4px 20px rgba(255,0,0,0.2);
+  }
+  #toast.success {
+    background: rgba(45,223,130,0.15);
+    border: 1px solid rgba(45,223,130,0.4);
+    color: var(--success);
+    box-shadow: 0 4px 20px rgba(45,223,130,0.15);
+  }
+
+  /* ── SUCCESS SCREEN ── */
+  .success-content {
+    text-align: center; padding: 10px 0 20px;
+  }
+  .success-emoji { font-size: 52px; margin-bottom: 12px; }
+  .success-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px; letter-spacing: 2px; color: var(--success);
+    margin-bottom: 6px;
+  }
+  .success-desc { font-size: 13px; color: rgba(255,255,255,0.45); margin-bottom: 20px; }
+
+  .close-btn {
+    width: 100%; padding: 17px;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px; letter-spacing: 2px;
+    background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.7);
+    transition: background 0.15s;
+  }
+  .close-btn:active { background: rgba(255,255,255,0.1); }
+
+  /* ── SHIMMER on image load ── */
+  .shimmer {
+    width: 100%; height: 200px;
+    background: linear-gradient(90deg, rgba(192,0,10,0.1) 25%, rgba(192,0,10,0.2) 50%, rgba(192,0,10,0.1) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.2s infinite;
+    border-radius: 14px;
+  }
+  @keyframes shimmer { to { background-position: -200% center; } }
+
+  @keyframes coinFly {
+    0%   { opacity: 1; transform: translate(0, 0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--cx), var(--cy)) scale(0.4); }
+  }
+
+  /* ── PROMO BUTTON (main menu) ── */
+  .btn-promo {
+    background: linear-gradient(135deg, rgba(15,0,0,0.95) 0%, rgba(80,0,5,0.6) 100%);
+    border: 1px dashed rgba(245,197,24,0.45);
+    box-shadow: 0 4px 18px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+    color: #fff;
+  }
+  .btn-promo:hover { border-color: rgba(245,197,24,0.75); box-shadow: 0 4px 24px rgba(245,197,24,0.15); }
+
+  /* ── PROMO MODAL ── */
+  .promo-icon-big {
+    font-size: 52px; text-align: center;
+    margin-bottom: 6px;
+    filter: drop-shadow(0 0 16px rgba(245,197,24,0.5));
+  }
+  .promo-subtitle {
+    text-align: center; font-size: 13px;
+    color: rgba(255,255,255,0.38); margin-bottom: 22px;
+    letter-spacing: 0.3px; line-height: 1.5;
+  }
+
+  /* Input wrapper */
+  .promo-input-wrap {
+    position: relative; margin-bottom: 14px;
+  }
+  .promo-input {
+    width: 100%; padding: 16px 52px 16px 18px;
+    background: rgba(255,255,255,0.05);
+    border: 1.5px solid rgba(255,255,255,0.1);
+    border-radius: 13px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px; letter-spacing: 3px;
+    color: #fff; outline: none;
+    text-transform: uppercase;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    caret-color: var(--coin-gold);
+  }
+  .promo-input::placeholder { color: rgba(255,255,255,0.2); letter-spacing: 2px; font-size: 16px; }
+  .promo-input:focus {
+    border-color: rgba(245,197,24,0.5);
+    box-shadow: 0 0 0 3px rgba(245,197,24,0.08);
+  }
+  .promo-input.error-shake {
+    border-color: rgba(255,60,60,0.7) !important;
+    animation: shake 0.35s ease;
+  }
+  .promo-input.success-glow {
+    border-color: rgba(45,223,130,0.7) !important;
+    box-shadow: 0 0 0 3px rgba(45,223,130,0.1) !important;
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%      { transform: translateX(-8px); }
+    40%      { transform: translateX(8px); }
+    60%      { transform: translateX(-5px); }
+    80%      { transform: translateX(5px); }
+  }
+  .promo-clear {
+    position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+    font-size: 18px; color: rgba(255,255,255,0.25);
+    cursor: pointer; display: none; transition: color 0.15s;
+    background: none; border: none; padding: 4px;
+  }
+  .promo-clear:hover { color: rgba(255,255,255,0.6); }
+
+  /* Apply button */
+  .promo-apply-btn {
+    width: 100%; padding: 17px;
+    border: none; border-radius: 12px; cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px; letter-spacing: 2px;
+    background: linear-gradient(135deg, #c8a800, #e8a900, #c8a800);
+    background-size: 200% 100%;
+    color: #1a0a00;
+    box-shadow: 0 4px 20px rgba(245,197,24,0.35);
+    transition: transform 0.12s, box-shadow 0.12s, background-position 0.3s;
+    margin-bottom: 20px;
+  }
+  .promo-apply-btn:active { transform: scale(0.97); }
+  .promo-apply-btn:hover { background-position: right center; box-shadow: 0 4px 28px rgba(245,197,24,0.5); }
+  .promo-apply-btn:disabled {
+    opacity: 0.4; cursor: not-allowed; box-shadow: none;
+  }
+
+  /* Result banner */
+  .promo-result {
+    border-radius: 12px; padding: 14px 16px;
+    display: none; margin-bottom: 16px;
+    animation: fadeInUp 0.3s ease;
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .promo-result.ok {
+    background: rgba(45,223,130,0.1);
+    border: 1px solid rgba(45,223,130,0.35);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .promo-result.fail {
+    background: rgba(255,60,60,0.08);
+    border: 1px solid rgba(255,60,60,0.3);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .promo-result-icon { font-size: 28px; flex-shrink: 0; }
+  .promo-result-text { flex: 1; }
+  .promo-result-text strong {
+    display: block; font-size: 15px; font-weight: 800;
+    margin-bottom: 2px;
+  }
+  .promo-result.ok strong { color: var(--success); }
+  .promo-result.fail strong { color: #ff6666; }
+  .promo-result-text span { font-size: 12px; color: rgba(255,255,255,0.4); }
+
+  /* Hint codes list */
+  .promo-hints {
+    margin-top: 6px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+    padding-top: 16px;
+  }
+  .promo-hints-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; color: rgba(255,255,255,0.2);
+    margin-bottom: 10px;
+  }
+  .hint-chips {
+    display: flex; flex-wrap: wrap; gap: 7px;
+  }
+  .hint-chip {
+    padding: 6px 12px;
+    background: rgba(245,197,24,0.07);
+    border: 1px solid rgba(245,197,24,0.2);
+    border-radius: 20px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px; letter-spacing: 1.5px;
+    color: rgba(245,197,24,0.6);
+    cursor: pointer; transition: background 0.15s, color 0.15s;
+  }
+  .hint-chip:hover { background: rgba(245,197,24,0.15); color: var(--coin-gold); }
+  .hint-chip.used {
+    opacity: 0.35; cursor: not-allowed; text-decoration: line-through;
+  }
+  .pack-row.sold-out {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+    border-style: dashed;
+    border-color: rgba(255,255,255,0.06);
+    background: rgba(0,0,0,0.2);
+  }
+  .soldout-tag {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 10px; font-weight: 800;
+    letter-spacing: 1px;
+    color: #ff4444;
+    text-transform: uppercase;
+    background: rgba(255,40,40,0.1);
+    border: 1px solid rgba(255,40,40,0.25);
+    border-radius: 6px;
+    padding: 1px 6px;
+    vertical-align: middle;
+  }
+  .soldout-price {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 17px; color: rgba(255,255,255,0.2);
+    letter-spacing: 1px;
+  }
+  .stock-left {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 10px; font-weight: 700;
+    color: rgba(45,223,130,0.7);
+    background: rgba(45,223,130,0.08);
+    border: 1px solid rgba(45,223,130,0.2);
+    border-radius: 6px;
+    padding: 1px 6px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+
+<div id="bg"></div>
+<div id="particles"></div>
+
+<!-- Coin Balance -->
+<div id="coin-badge">
+  <div class="coin-icon">SC</div>
+  <div id="balance-text">500</div>
+  <div class="coin-label">StillCoin</div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Main App -->
+<div id="app">
+  <div class="logo">StillApp</div>
+  <div class="tagline">Premium Content • Exclusive Models</div>
+
+  <div class="btn-group">
+    <button class="main-btn btn-video" onclick="openVideo(event)">
+      <span class="btn-icon">🎬</span>
+      ВИДЕО
+      <span class="btn-price">за <span>3 SC</span></span>
+    </button>
+    <button class="main-btn btn-photo" onclick="openPhoto(event)">
+      <span class="btn-icon">📸</span>
+      ФОТО
+      <span class="btn-price">за <span>3 SC</span></span>
+    </button>
+    <button class="main-btn btn-models" onclick="openModels(event)">
+      <span class="btn-icon">💋</span>
+      МОДЕЛИ
+      <span class="btn-price">3 девушки <span>· выбери свою</span></span>
+    </button>
+    <button class="main-btn btn-promo" onclick="openPromo(event)">
+      <span class="btn-icon">🎟️</span>
+      ПРОМОКОД
+      <span class="btn-price">бонусные <span>SC</span></span>
+    </button>
+  </div>
+</div>
+
+<!-- VIDEO MODAL -->
+<div class="modal-overlay" id="videoModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">🎬 ВИДЕО</div>
+    <div class="content-frame" id="videoFrame">
+      <div class="loading"><div class="spinner"></div>Загрузка превью...</div>
+    </div>
+    <div class="modal-cost-row">
+      <span>Стоимость</span>
+      <strong>3 StillCoin</strong>
+    </div>
+    <button class="confirm-btn" onclick="buyContent('video')">КУПИТЬ И СМОТРЕТЬ</button>
+    <button class="close-btn" style="margin-top:10px" onclick="closeModal('videoModal')">НАЗАД</button>
+  </div>
+</div>
+
+<!-- PHOTO MODAL -->
+<div class="modal-overlay" id="photoModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📸 ФОТО</div>
+    <div class="content-frame" id="photoFrame">
+      <div class="loading"><div class="spinner"></div>Загрузка превью...</div>
+    </div>
+    <div class="modal-cost-row">
+      <span>Стоимость</span>
+      <strong>3 StillCoin</strong>
+    </div>
+    <button class="confirm-btn" onclick="buyContent('photo')">КУПИТЬ И СМОТРЕТЬ</button>
+    <button class="close-btn" style="margin-top:10px" onclick="closeModal('photoModal')">НАЗАД</button>
+  </div>
+</div>
+
+<!-- MODELS MODAL -->
+<div class="modal-overlay" id="modelsModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">💋 МОДЕЛИ</div>
+
+    <!-- Model selector cards -->
+    <div class="models-grid" id="modelsGrid">
+      <div class="model-card" onclick="selectModel(0, this)">
+        <div class="model-avatar">🌸</div>
+        <div class="model-name">WHYLOLLYCRY</div>
+        <div class="model-stats">9ф · 11в</div>
+      </div>
+      <div class="model-card" onclick="selectModel(1, this)">
+        <div class="model-avatar">🌹</div>
+        <div class="model-name">АНЯ МУР</div>
+        <div class="model-stats">32ф · 4в</div>
+      </div>
+      <div class="model-card" onclick="selectModel(2, this)">
+        <div class="model-avatar">🔥</div>
+        <div class="model-name">TENLIKOVA</div>
+        <div class="model-stats">20ф · 1в</div>
+      </div>
+    </div>
+
+    <!-- Content type picker — appears after model selected -->
+    <div class="packs-section" id="packsSection">
+      <div class="packs-label" id="packsLabel">Выберите тип контента</div>
+
+      <div class="pack-row" id="photoPackRow" onclick="selectContentType('photo', this)">
+        <div class="pack-gb">📸 <span style="font-size:12px">ФОТО</span></div>
+        <div class="pack-desc" id="photoPackDesc"></div>
+        <div class="pack-price" id="photoPackPrice"></div>
+      </div>
+
+      <div class="pack-row" id="videoPackRow" onclick="selectContentType('video', this)">
+        <div class="pack-gb">🎬 <span style="font-size:12px">ВИДЕО</span></div>
+        <div class="pack-desc" id="videoPackDesc"></div>
+        <div class="pack-price" id="videoPackPrice"></div>
+      </div>
+    </div>
+
+    <button class="models-confirm-btn" id="modelsConfirmBtn" onclick="buyModelContent()">КУПИТЬ</button>
+    <button class="close-btn" style="margin-top:10px" onclick="closeModal('modelsModal')">НАЗАД</button>
+  </div>
+</div>
+
+<!-- PROMO MODAL -->
+<div class="modal-overlay" id="promoModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="promo-icon-big">🎟️</div>
+    <div class="modal-title" style="justify-content:center; font-size:26px">ПРОМОКОД</div>
+    <div class="promo-subtitle">Введи код и получи бонусные StillCoin<br>на свой счёт мгновенно</div>
+
+    <!-- Result banner -->
+    <div class="promo-result" id="promoResult">
+      <div class="promo-result-icon" id="promoResultIcon"></div>
+      <div class="promo-result-text">
+        <strong id="promoResultTitle"></strong>
+        <span id="promoResultDesc"></span>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="promo-input-wrap">
+      <input
+        class="promo-input" id="promoInput"
+        type="text" maxlength="16"
+        placeholder="ВВЕДИ КОД..."
+        oninput="onPromoInput(this)"
+        autocomplete="off" autocorrect="off" spellcheck="false"
+      />
+      <button class="promo-clear" id="promoClear" onclick="clearPromoInput()">✕</button>
+    </div>
+
+    <button class="promo-apply-btn" id="promoApplyBtn" onclick="applyPromo()" disabled>
+      ПРИМЕНИТЬ
+    </button>
+
+    <!-- Hint chips -->
+    <div class="promo-hints">
+      <div class="promo-hints-label">Доступные коды для теста</div>
+      <div class="hint-chips" id="hintChips">
+        <div class="hint-chip" onclick="fillPromo('STILL50')">STILL50 <span class="chip-reward">+50</span></div>
+        <div class="hint-chip" onclick="fillPromo('BANANA100')">BANANA100 <span class="chip-reward">+100</span></div>
+        <div class="hint-chip" onclick="fillPromo('VIP200')">VIP200 <span class="chip-reward">+200</span></div>
+        <div class="hint-chip" onclick="fillPromo('PEACH25')">PEACH25 <span class="chip-reward">+25</span></div>
+        <div class="hint-chip" onclick="fillPromo('NEWUSER')">NEWUSER <span class="chip-reward">+75</span></div>
+      </div>
+    </div>
+
+    <button class="close-btn" style="margin-top:18px" onclick="closeModal('promoModal')">НАЗАД</button>
+  </div>
+</div>
+
+<!-- SUCCESS MODAL -->
+<div class="modal-overlay" id="successModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="success-content">
+      <div class="success-emoji" id="successEmoji">✅</div>
+      <div class="success-title" id="successTitle">УСПЕШНО!</div>
+      <div class="success-desc" id="successDesc">Контент получен</div>
+      <div id="successMedia" style="margin-bottom:16px"></div>
+      <button class="close-btn" onclick="closeModal('successModal')">ЗАКРЫТЬ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+let balance = 500;
+let selectedModel = null;
+let selectedPack = null;
+let selectedPackCost = 0;
+
+// ── PARTICLES ──
+const emojis = ['🍑','🍌','🍑','🍌','🍑'];
+const container = document.getElementById('particles');
+
+function createParticle() {
+  const el = document.createElement('div');
+  el.className = 'particle';
+  el.textContent = Math.random() > 0.5 ? '🍑' : '🍌';
+
+  // Start: bottom-left quadrant
+  const startX = Math.random() * 50; // 0-50% from left
+  const startY = 50 + Math.random() * 50; // 50-100% from top
+
+  // End: top-right direction
+  const tx = (40 + Math.random() * 50) + 'vw';
+  const ty = (-50 - Math.random() * 50) + 'vh';
+
+  el.style.left = startX + 'vw';
+  el.style.top = startY + 'vh';
+  el.style.setProperty('--tx', tx);
+  el.style.setProperty('--ty', ty);
+
+  const duration = 7 + Math.random() * 8;
+  const delay = Math.random() * 6;
+  el.style.animationDuration = duration + 's';
+  el.style.animationDelay = delay + 's';
+  el.style.fontSize = (1.2 + Math.random() * 0.8) + 'rem';
+
+  container.appendChild(el);
+
+  setTimeout(() => el.remove(), (duration + delay) * 1000);
+}
+
+// Spawn particles continuously
+for (let i = 0; i < 12; i++) createParticle();
+setInterval(() => { if (container.children.length < 18) createParticle(); }, 1200);
+
+// ── RIPPLE ──
+function addRipple(btn, e) {
+  const rect = btn.getBoundingClientRect();
+  const x = (e.clientX || rect.left + rect.width/2) - rect.left;
+  const y = (e.clientY || rect.top + rect.height/2) - rect.top;
+  const r = document.createElement('span');
+  r.className = 'btn-ripple';
+  r.style.cssText = `left:${x}px;top:${y}px;width:${rect.width}px;height:${rect.width}px;margin-left:-${rect.width/2}px;margin-top:-${rect.width/2}px`;
+  btn.appendChild(r);
+  setTimeout(() => r.remove(), 600);
+}
+
+// ── BALANCE ──
+function updateBalance(amount) {
+  balance += amount;
+  const el = document.getElementById('balance-text');
+  el.textContent = balance;
+  const badge = document.getElementById('coin-badge');
+  badge.classList.remove('bump');
+  void badge.offsetWidth;
+  badge.classList.add('bump');
+  if (balance < 50) el.style.color = '#ff6666';
+  else el.style.color = 'var(--coin-gold)';
+}
+
+// ── TOAST ──
+let toastTimer;
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 3000);
+}
+
+// ── MODAL ──
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// Close on overlay click
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) closeModal(m.id); });
+});
+
+// ── RANDOM IMAGE (Picsum) ──
+const photoSeeds = [10,20,30,40,50,60,70,80,90,100,200,300];
+const videoThumbSeeds = [400,500,600,700,800,900,1000,1050,1080];
+
+function loadImageInFrame(frameId, seed) {
+  const frame = document.getElementById(frameId);
+  frame.innerHTML = '<div class="shimmer"></div>';
+  const img = new Image();
+  const url = `https://picsum.photos/seed/${seed}/400/250`;
+  img.onload = () => { frame.innerHTML = ''; frame.appendChild(img); img.style.borderRadius='14px'; };
+  img.onerror = () => { frame.innerHTML = '<div style="color:rgba(255,255,255,0.3);font-size:13px;padding:40px">Превью недоступно</div>'; };
+  img.src = url;
+  img.style.width = '100%';
+}
+
+// ── VIDEO FLOW ──
+function openVideo(e) {
+  addRipple(e.currentTarget, e);
+  const seed = videoThumbSeeds[Math.floor(Math.random() * videoThumbSeeds.length)];
+  loadImageInFrame('videoFrame', seed);
+  openModal('videoModal');
+}
+
+// ── PHOTO FLOW ──
+function openPhoto(e) {
+  addRipple(e.currentTarget, e);
+  const seed = photoSeeds[Math.floor(Math.random() * photoSeeds.length)];
+  loadImageInFrame('photoFrame', seed);
+  openModal('photoModal');
+}
+
+// ── BUY CONTENT ──
+function buyContent(type) {
+  const cost = 3;
+  if (balance < cost) {
+    showToast('❌ Недостаточно средств', 'error');
+    return;
+  }
+  updateBalance(-cost);
+  closeModal(type === 'video' ? 'videoModal' : 'photoModal');
+
+  const seed = Math.floor(Math.random() * 900) + 100;
+  const img = `<img src="https://picsum.photos/seed/${seed}/360/220" style="width:100%;border-radius:12px;margin-bottom:8px" />`;
+
+  document.getElementById('successEmoji').textContent = type === 'video' ? '🎬' : '📸';
+  document.getElementById('successTitle').textContent = type === 'video' ? 'ВИДЕО ПОЛУЧЕНО!' : 'ФОТО ПОЛУЧЕНО!';
+  document.getElementById('successDesc').textContent = `-3 StillCoin • Остаток: ${balance} SC`;
+  document.getElementById('successMedia').innerHTML = img;
+
+  setTimeout(() => openModal('successModal'), 200);
+  showToast('✅ Контент куплен!', 'success');
+}
+
+// ── MODELS DATA ──
+const MODELS = [
+  {
+    name: 'Whylollycry',
+    emoji: '🌸',
+    photos: 9,  videos: 11,
+    photoPrice: 8,  videoPrice: 12,
+    photoLabel: '9 фото · редкая подборка',
+    videoLabel: '11 видео · активный контент',
+    photoStock: 9,
+    videoStock: 11,
+    badge: ''
+  },
+  {
+    name: 'Аня мур',
+    emoji: '🌹',
+    photos: 32, videos: 4,
+    photoPrice: 5,  videoPrice: 15,
+    photoLabel: '32 фото · большая галерея',
+    videoLabel: '4 видео · эксклюзив',
+    photoStock: 32,
+    videoStock: 4,
+    badge: '🔥'
+  },
+  {
+    name: 'Tenlikova',
+    emoji: '🔥',
+    photos: 20, videos: 1,
+    photoPrice: 7,  videoPrice: 25,
+    photoLabel: '20 фото · стильная съёмка',
+    videoLabel: '1 видео · ультра-эксклюзив',
+    photoStock: 20,
+    videoStock: 1,
+    badge: '👑'
+  },
+];
+
+let selectedModelIdx = null;
+let selectedContentType = null; // 'photo' | 'video'
+let selectedContentCost = 0;
+
+// ── MODELS FLOW ──
+function openModels(e) {
+  addRipple(e.currentTarget, e);
+  selectedModelIdx = null;
+  selectedContentType = null;
+  selectedContentCost = 0;
+  document.querySelectorAll('.model-card').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.pack-row').forEach(r => r.classList.remove('selected'));
+  document.getElementById('packsSection').classList.remove('visible');
+  document.getElementById('modelsConfirmBtn').classList.remove('visible');
+  openModal('modelsModal');
+}
+
+function selectModel(idx, card) {
+  selectedModelIdx = idx;
+  selectedContentType = null;
+  selectedContentCost = 0;
+
+  document.querySelectorAll('.model-card').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.pack-row').forEach(r => r.classList.remove('selected'));
+  card.classList.add('selected');
+
+  document.getElementById('packsLabel').textContent = 'Контент · ' + MODELS[idx].name;
+  document.getElementById('packsSection').classList.add('visible');
+  document.getElementById('modelsConfirmBtn').classList.remove('visible');
+
+  refreshContentRows();
+}
+
+function selectContentType(type, row) {
+  if (selectedModelIdx === null) return;
+  const m = MODELS[selectedModelIdx];
+  const stock = type === 'photo' ? m.photoStock : m.videoStock;
+  if (stock === 0) return; // заблокировано
+
+  selectedContentType = type;
+  selectedContentCost = type === 'photo' ? m.photoPrice : m.videoPrice;
+
+  document.querySelectorAll('.pack-row').forEach(r => r.classList.remove('selected'));
+  row.classList.add('selected');
+
+  const btn = document.getElementById('modelsConfirmBtn');
+  const typeLabel = type === 'photo' ? 'ФОТО' : 'ВИДЕО';
+  btn.textContent = `КУПИТЬ ${typeLabel} — ${selectedContentCost} SC`;
+  btn.classList.add('visible');
+}
+
+// Перерисовать строки контента для текущей модели
+function refreshContentRows() {
+  if (selectedModelIdx === null) return;
+  const m = MODELS[selectedModelIdx];
+
+  const renderRow = (rowId, descId, priceId, stock, label, price) => {
+    const row = document.getElementById(rowId);
+    const soldOut = stock === 0;
+    row.className = 'pack-row' + (soldOut ? ' sold-out' : '');
+    row.onclick = soldOut ? null : function(){ selectContentType(rowId === 'photoPackRow' ? 'photo' : 'video', this); };
+    document.getElementById(descId).innerHTML = soldOut
+      ? label + ' <span class="soldout-tag">🔴 РАЗОБРАЛИ</span>'
+      : label + ` <span class="stock-left">ост. ${stock}</span>`;
+    document.getElementById(priceId).innerHTML = soldOut
+      ? '<span class="soldout-price">—</span>'
+      : '🪙 ' + price;
+    // Если выбранный тип стал недоступен — сбросить кнопку
+    if (soldOut && selectedContentType === (rowId === 'photoPackRow' ? 'photo' : 'video')) {
+      selectedContentType = null;
+      selectedContentCost = 0;
+      document.getElementById('modelsConfirmBtn').classList.remove('visible');
+    }
+  };
+
+  renderRow('photoPackRow', 'photoPackDesc', 'photoPackPrice', m.photoStock, m.photoLabel, m.photoPrice);
+  renderRow('videoPackRow', 'videoPackDesc', 'videoPackPrice', m.videoStock, m.videoLabel, m.videoPrice);
+}
+
+function buyModelContent() {
+  if (selectedModelIdx === null || !selectedContentType) return;
+  const m = MODELS[selectedModelIdx];
+  if (balance < selectedContentCost) {
+    showToast('❌ Недостаточно средств', 'error');
+    return;
+  }
+  updateBalance(-selectedContentCost);
+
+  // Уменьшаем остаток
+  if (selectedContentType === 'photo') m.photoStock--;
+  else m.videoStock--;
+
+  // Сбросить выбор — при следующем открытии строки перерисуются
+  selectedContentType = null;
+  selectedContentCost = 0;
+
+  closeModal('modelsModal');
+
+  const seed = Math.floor(Math.random() * 900) + 100;
+  const isPhoto = selectedContentType === 'photo';
+
+  document.getElementById('successEmoji').textContent  = isPhoto ? '📸' : '🎬';
+  document.getElementById('successTitle').textContent  = isPhoto ? 'ФОТО ПОЛУЧЕНО!' : 'ВИДЕО ПОЛУЧЕНО!';
+  document.getElementById('successDesc').textContent   =
+    `${m.name} · -${selectedContentCost} SC · Остаток: ${balance} SC`;
+  document.getElementById('successMedia').innerHTML =
+    `<img src="https://picsum.photos/seed/${seed}/360/220" style="width:100%;border-radius:12px;margin-bottom:8px"/>`;
+
+  setTimeout(() => openModal('successModal'), 200);
+  showToast(`✅ Куплено у ${m.name}!`, 'success');
+}
+
+// ── PROMO CODES ──
+const promoCodes = {
+  'STILL50':   { reward: 50,  label: '+50 StillCoin',  desc: 'Стандартный бонус',       emoji: '🎉', once: true },
+  'BANANA100': { reward: 100, label: '+100 StillCoin', desc: 'Бананово-щедрый бонус 🍌', emoji: '🍌', once: true },
+  'VIP200':    { reward: 200, label: '+200 StillCoin', desc: 'VIP-бонус для избранных',  emoji: '👑', once: true },
+  'PEACH25':   { reward: 25,  label: '+25 StillCoin',  desc: 'Маленький, но приятный 🍑',emoji: '🍑', once: true },
+  'NEWUSER':   { reward: 75,  label: '+75 StillCoin',  desc: 'Приветственный бонус',     emoji: '✨', once: true },
+};
+const usedCodes = new Set();
+
+function openPromo(e) {
+  addRipple(e.currentTarget, e);
+  // reset state
+  document.getElementById('promoInput').value = '';
+  document.getElementById('promoInput').className = 'promo-input';
+  document.getElementById('promoClear').style.display = 'none';
+  document.getElementById('promoApplyBtn').disabled = true;
+  document.getElementById('promoResult').style.display = 'none';
+  document.getElementById('promoResult').className = 'promo-result';
+  refreshHintChips();
+  openModal('promoModal');
+}
+
+function onPromoInput(input) {
+  input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const hasVal = input.value.length > 0;
+  document.getElementById('promoClear').style.display = hasVal ? 'block' : 'none';
+  document.getElementById('promoApplyBtn').disabled = !hasVal;
+  // reset visuals on new input
+  input.classList.remove('error-shake', 'success-glow');
+  document.getElementById('promoResult').style.display = 'none';
+  document.getElementById('promoResult').className = 'promo-result';
+}
+
+function clearPromoInput() {
+  const inp = document.getElementById('promoInput');
+  inp.value = '';
+  inp.className = 'promo-input';
+  inp.focus();
+  document.getElementById('promoClear').style.display = 'none';
+  document.getElementById('promoApplyBtn').disabled = true;
+  document.getElementById('promoResult').style.display = 'none';
+  document.getElementById('promoResult').className = 'promo-result';
+}
+
+function fillPromo(code) {
+  if (usedCodes.has(code)) return;
+  const inp = document.getElementById('promoInput');
+  inp.value = code;
+  inp.className = 'promo-input';
+  document.getElementById('promoClear').style.display = 'block';
+  document.getElementById('promoApplyBtn').disabled = false;
+  document.getElementById('promoResult').style.display = 'none';
+  document.getElementById('promoResult').className = 'promo-result';
+  inp.focus();
+}
+
+function applyPromo() {
+  const inp = document.getElementById('promoInput');
+  const code = inp.value.trim().toUpperCase();
+  const resultEl = document.getElementById('promoResult');
+  const applyBtn = document.getElementById('promoApplyBtn');
+
+  if (!code) return;
+
+  applyBtn.disabled = true;
+  applyBtn.textContent = 'ПРОВЕРЯЕМ...';
+
+  // Simulate network delay for realism
+  setTimeout(() => {
+    applyBtn.textContent = 'ПРИМЕНИТЬ';
+
+    if (!promoCodes[code]) {
+      // Unknown code
+      inp.classList.add('error-shake');
+      void inp.offsetWidth;
+      showPromoResult('fail', '❌', 'Код не найден', 'Проверь правильность введённого кода');
+      applyBtn.disabled = false;
+      return;
+    }
+
+    if (usedCodes.has(code)) {
+      // Already used
+      inp.classList.add('error-shake');
+      void inp.offsetWidth;
+      showPromoResult('fail', '🚫', 'Код уже использован', 'Каждый промокод можно применить только один раз');
+      applyBtn.disabled = false;
+      return;
+    }
+
+    // SUCCESS
+    const promo = promoCodes[code];
+    usedCodes.add(code);
+    updateBalance(promo.reward);
+    inp.classList.add('success-glow');
+    showPromoResult('ok', promo.emoji, promo.label, promo.desc + ` • Баланс: ${balance} SC`);
+    showToast(`${promo.emoji} ${promo.label} зачислено!`, 'success');
+    refreshHintChips();
+    applyBtn.disabled = true;
+
+    // Confetti-like particle burst
+    spawnCoinBurst();
+  }, 700);
+}
+
+function showPromoResult(type, icon, title, desc) {
+  const el = document.getElementById('promoResult');
+  el.className = 'promo-result ' + type;
+  el.style.display = 'flex';
+  document.getElementById('promoResultIcon').textContent = icon;
+  document.getElementById('promoResultTitle').textContent = title;
+  document.getElementById('promoResultDesc').textContent = desc;
+}
+
+function refreshHintChips() {
+  document.querySelectorAll('.hint-chip').forEach(chip => {
+    const code = chip.textContent.split(' ')[0].trim();
+    if (usedCodes.has(code)) {
+      chip.classList.add('used');
+    } else {
+      chip.classList.remove('used');
+    }
+  });
+}
+
+function spawnCoinBurst() {
+  const symbols = ['🪙','✨','💛','🌟','🪙','💰'];
+  for (let i = 0; i < 10; i++) {
+    setTimeout(() => {
+      const el = document.createElement('div');
+      el.style.cssText = `
+        position: fixed;
+        top: 20px; right: 20px;
+        font-size: ${14 + Math.random() * 16}px;
+        pointer-events: none; z-index: 9999;
+        animation: coinFly 1.1s ease-out forwards;
+        --cx: ${(Math.random() - 0.5) * 160}px;
+        --cy: ${40 + Math.random() * 120}px;
+      `;
+      el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1200);
+    }, i * 60);
+  }
+}
+</script>
+</body>
+</html>
